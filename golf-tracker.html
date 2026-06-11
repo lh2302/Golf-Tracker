@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Golf Tracker</title>
+    <style>
+        /* ---- Grundeinstellungen ---- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --gruen-dunkel: #1a5c2e;
+            --gruen-mittel: #2d8a4e;
+            --gruen-hell:   #4caf7d;
+            --gold:         #e8a000;
+            --hg:           #f0f4f0;
+            --weiss:        #ffffff;
+            --text:         #1a1a1a;
+            --text-hell:    #666;
+            --rahmen:       #d0ddd0;
+            --rot:          #d32f2f;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--hg);
+            color: var(--text);
+            max-width: 600px;
+            margin: 0 auto;
+            min-height: 100vh;
+        }
+
+        /* ---- Navigation ---- */
+        nav {
+            background: var(--gruen-dunkel);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,.35);
+        }
+        .nav-kopf {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255,255,255,.12);
+        }
+        .nav-kopf h1 { color: #fff; font-size: 1.25rem; flex: 1; }
+        .nav-logo    { font-size: 1.5rem; margin-right: 10px; }
+
+        .nav-tabs { display: flex; }
+        .nav-tab {
+            flex: 1;
+            padding: 12px 6px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: rgba(255,255,255,.65);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: all .2s;
+        }
+        .nav-tab.aktiv { color: var(--gold); border-bottom-color: var(--gold); }
+        .nav-tab:hover { color: #fff; background: rgba(255,255,255,.08); }
+
+        /* ---- Seiten ---- */
+        .seite { display: none; padding: 16px; animation: einblenden .25s ease; }
+        .seite.aktiv { display: block; }
+        @keyframes einblenden {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ---- Karten ---- */
+        .karte {
+            background: var(--weiss);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.07);
+            border: 1px solid var(--rahmen);
+        }
+        .karte-titel {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--gruen-dunkel);
+            margin-bottom: 14px;
+        }
+
+        /* ---- Buttons ---- */
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            transition: filter .15s, transform .1s;
+        }
+        .btn:active { transform: scale(.98); filter: brightness(.92); }
+        .btn-primaer  { background: var(--gruen-dunkel); color: #fff; }
+        .btn-gold     { background: var(--gold);          color: #fff; }
+        .btn-gefahr   { background: var(--rot);            color: #fff; }
+        .btn-grau     { background: var(--rahmen);         color: var(--text); }
+        .btn-klein    { padding: 10px 18px; width: auto; display: inline-block; font-size: .9rem; }
+
+        /* ---- Formulare ---- */
+        .fg { margin-bottom: 16px; }
+        label {
+            display: block;
+            font-size: .88rem;
+            font-weight: 700;
+            color: var(--gruen-dunkel);
+            margin-bottom: 6px;
+        }
+        input[type="text"],
+        input[type="date"],
+        input[type="number"] {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid var(--rahmen);
+            border-radius: 8px;
+            font-size: 1rem;
+            color: var(--text);
+            background: var(--weiss);
+            transition: border-color .2s;
+            -webkit-appearance: none;
+        }
+        input:focus { outline: none; border-color: var(--gruen-mittel); }
+
+        /* ---- Toggle-Buttons (Ja/Nein, 9/18 Löcher) ---- */
+        .toggle-gruppe { display: flex; gap: 10px; }
+        .toggle-btn {
+            flex: 1;
+            padding: 14px;
+            border: 2px solid var(--rahmen);
+            border-radius: 8px;
+            background: var(--weiss);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            transition: all .2s;
+            color: var(--text);
+        }
+        .t-ja   { background: var(--gruen-mittel); border-color: var(--gruen-mittel); color: #fff; }
+        .t-nein { background: var(--rot);           border-color: var(--rot);           color: #fff; }
+
+        /* ---- Par-Auswahl ---- */
+        .par-gruppe { display: flex; gap: 8px; }
+        .par-btn {
+            flex: 1;
+            padding: 14px;
+            border: 2px solid var(--rahmen);
+            border-radius: 8px;
+            background: var(--weiss);
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            transition: all .2s;
+            color: var(--text);
+        }
+        .par-btn.gewaehlt { background: var(--gruen-dunkel); border-color: var(--gruen-dunkel); color: #fff; }
+
+        /* ---- Zahl +/- Eingabe ---- */
+        .zahl-reihe { display: flex; align-items: center; gap: 8px; }
+        .zahl-reihe input { text-align: center; flex: 1; }
+        .zahl-btn {
+            width: 52px; height: 52px; flex-shrink: 0;
+            border: 2px solid var(--gruen-dunkel);
+            border-radius: 8px;
+            background: var(--weiss);
+            color: var(--gruen-dunkel);
+            font-size: 1.6rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: all .15s;
+            user-select: none;
+        }
+        .zahl-btn:active { background: var(--gruen-dunkel); color: #fff; }
+
+        /* ---- Loch-Kopfzeile ---- */
+        .loch-kopf {
+            background: var(--gruen-dunkel);
+            color: #fff;
+            padding: 14px 16px;
+            border-radius: 10px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .loch-nr   { font-size: 1.3rem; font-weight: 700; }
+        .loch-info { font-size: .82rem; opacity: .75; }
+        .loch-fort { font-size: .9rem; opacity: .85; }
+
+        /* ---- Hinweis-Box ---- */
+        .hinweis {
+            background: #e8f5e9;
+            border-left: 4px solid var(--gruen-mittel);
+            padding: 10px 12px;
+            border-radius: 0 8px 8px 0;
+            font-size: .85rem;
+            color: var(--gruen-dunkel);
+            margin-bottom: 14px;
+        }
+
+        /* ---- Runden-Liste ---- */
+        .runde-karte {
+            background: var(--weiss);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.07);
+            border: 1px solid var(--rahmen);
+            cursor: pointer;
+            transition: transform .15s, box-shadow .15s;
+            margin-bottom: 12px;
+        }
+        .runde-karte:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+        .runde-kopf {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+        .runde-platz  { font-weight: 700; font-size: 1rem; color: var(--gruen-dunkel); }
+        .runde-datum  { font-size: .82rem; color: var(--text-hell); margin-top: 2px; }
+        .runde-zeile  { display: flex; align-items: center; gap: 14px; }
+        .runde-total  { font-size: 1.4rem; font-weight: 700; }
+        .runde-meta   { font-size: .82rem; color: var(--text-hell); }
+
+        /* Score-Badges */
+        .badge { padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: .88rem; white-space: nowrap; }
+        .b-unter { background: #e8f5e9; color: #2e7d32; }
+        .b-par   { background: #fff3e0; color: #bf360c; }
+        .b-ueber { background: #fce4ec; color: #c62828; }
+
+        /* ---- Statistik-Boxen ---- */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .stat-box {
+            background: var(--weiss);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,.07);
+            border: 1px solid var(--rahmen);
+        }
+        .stat-wert { font-size: 1.9rem; font-weight: 700; color: var(--gruen-dunkel); display: block; }
+        .stat-bez  { font-size: .78rem; color: var(--text-hell); margin-top: 4px; display: block; }
+
+        /* ---- Fortschrittsbalken ---- */
+        .balken-bg {
+            background: var(--rahmen);
+            border-radius: 10px;
+            height: 22px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        .balken-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--gruen-dunkel), var(--gruen-hell));
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: .75rem; font-weight: 700;
+            transition: width .5s ease;
+        }
+
+        /* ---- Diagramm ---- */
+        .diagramm-box {
+            background: var(--weiss);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.07);
+            border: 1px solid var(--rahmen);
+        }
+        canvas { width: 100% !important; display: block; }
+
+        /* ---- Modal (Rundendetails) ---- */
+        .modal-overlay {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,.6);
+            z-index: 200;
+            padding: 16px;
+            overflow-y: auto;
+        }
+        .modal-overlay.aktiv { display: flex; align-items: flex-start; justify-content: center; }
+        .modal {
+            background: var(--weiss);
+            border-radius: 16px;
+            width: 100%; max-width: 560px;
+            margin: auto;
+            overflow: hidden;
+        }
+        .modal-kopf {
+            background: var(--gruen-dunkel);
+            color: #fff;
+            padding: 16px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .modal-kopf h3 { font-size: 1rem; }
+        .modal-x {
+            background: rgba(255,255,255,.2); border: none; color: #fff;
+            font-size: 1.1rem; width: 34px; height: 34px; border-radius: 50%;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .modal-body { padding: 16px; }
+
+        /* ---- Scorekarte (Tabelle im Modal) ---- */
+        .scorekarte { width: 100%; border-collapse: collapse; font-size: .85rem; }
+        .scorekarte th { background: var(--gruen-dunkel); color: #fff; padding: 8px 6px; text-align: center; }
+        .scorekarte td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--rahmen); }
+        .scorekarte tr:nth-child(even) td { background: var(--hg); }
+        .scorekarte tfoot td { font-weight: 700; border-top: 3px solid var(--gruen-dunkel); }
+        .eagle  { background: #c8e6c9 !important; color: #1b5e20; font-weight: 700; }
+        .birdie { background: #e8f5e9 !important; color: #2e7d32; font-weight: 700; }
+        .gerade { }
+        .bogey  { background: #fce4ec !important; }
+        .doppel { background: #ffcdd2 !important; color: #b71c1c; font-weight: 700; }
+
+        /* ---- Leere Zustände ---- */
+        .leer {
+            text-align: center; padding: 48px 16px; color: var(--text-hell);
+        }
+        .leer .emoji { font-size: 3rem; display: block; margin-bottom: 16px; }
+        .leer p { margin-bottom: 12px; line-height: 1.5; }
+
+        /* ---- Sonstige Hilfsstile ---- */
+        .zeile-flex { display: flex; gap: 12px; margin-bottom: 16px; }
+        .zeile-flex .btn { margin-bottom: 0; }
+        .abstand { margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+
+<!-- ===================== NAVIGATION ===================== -->
+<nav>
+    <div class="nav-kopf">
+        <span class="nav-logo">⛳</span>
+        <h1>Golf Tracker</h1>
+    </div>
+    <div class="nav-tabs">
+        <button class="nav-tab aktiv"  onclick="zeigeSeite('uebersicht')">📋 Runden</button>
+        <button class="nav-tab"        onclick="zeigeSeite('neue-runde')">➕ Neue Runde</button>
+        <button class="nav-tab"        onclick="zeigeSeite('statistik')">📊 Statistik</button>
+    </div>
+</nav>
+
+<!-- ===================== SEITE: RUNDENÜBERSICHT ===================== -->
+<div id="seite-uebersicht" class="seite aktiv">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h2 style="color:var(--gruen-dunkel); font-size:1.15rem;">Gespielte Runden</h2>
+        <span id="runden-anzahl" style="color:var(--text-hell); font-size:.85rem;"></span>
+    </div>
+    <div id="runden-liste"></div>
+</div>
+
+<!-- ===================== SEITE: NEUE RUNDE ===================== -->
+<div id="seite-neue-runde" class="seite">
+
+    <!-- Schritt 1: Grunddaten der Runde -->
+    <div id="schritt-info">
+        <div class="karte">
+            <div class="karte-titel">⛳ Neue Runde erfassen</div>
+
+            <div class="fg">
+                <label for="inp-datum">Datum</label>
+                <input type="date" id="inp-datum">
+            </div>
+
+            <div class="fg">
+                <label for="inp-platz">Golfplatz</label>
+                <input type="text" id="inp-platz" placeholder="z.B. Golf Club Föhrenwald">
+            </div>
+
+            <div class="fg">
+                <label>Anzahl Löcher</label>
+                <div class="toggle-gruppe">
+                    <button class="toggle-btn t-ja"  id="btn-9"  onclick="waehleLoecherzahl(9)">9 Löcher</button>
+                    <button class="toggle-btn"       id="btn-18" onclick="waehleLoecherzahl(18)">18 Löcher</button>
+                </div>
+            </div>
+
+            <button class="btn btn-primaer" onclick="starteLocheingabe()">
+                Weiter zur Loch-Eingabe →
+            </button>
+        </div>
+    </div>
+
+    <!-- Schritt 2: Loch für Loch eingeben -->
+    <div id="schritt-loecher" style="display:none;">
+
+        <div class="loch-kopf">
+            <div>
+                <div class="loch-nr"  id="loch-titel">Loch 1</div>
+                <div class="loch-info" id="loch-platz-name"></div>
+            </div>
+            <div class="loch-fort" id="loch-fort">1 / 9</div>
+        </div>
+
+        <!-- Zwischenstand wird nach dem ersten Loch angezeigt -->
+        <div class="hinweis" id="zwischenstand" style="display:none;">
+            <strong>Bisheriger Score:</strong> <span id="zwischenstand-text"></span>
+        </div>
+
+        <div class="karte">
+
+            <!-- Par-Auswahl -->
+            <div class="fg">
+                <label>Par für dieses Loch</label>
+                <div class="par-gruppe">
+                    <button class="par-btn" onclick="waehlePar(3)">Par 3</button>
+                    <button class="par-btn" onclick="waehlePar(4)">Par 4</button>
+                    <button class="par-btn" onclick="waehlePar(5)">Par 5</button>
+                </div>
+            </div>
+
+            <!-- Schlagzahl -->
+            <div class="fg">
+                <label>Meine Schläge</label>
+                <div class="zahl-reihe">
+                    <button class="zahl-btn" onclick="aendereZahl('inp-schlaege', -1)">−</button>
+                    <input type="number" id="inp-schlaege" value="4" min="1" max="20">
+                    <button class="zahl-btn" onclick="aendereZahl('inp-schlaege', 1)">+</button>
+                </div>
+            </div>
+
+            <!-- Putts -->
+            <div class="fg">
+                <label>Putts</label>
+                <div class="zahl-reihe">
+                    <button class="zahl-btn" onclick="aendereZahl('inp-putts', -1)">−</button>
+                    <input type="number" id="inp-putts" value="2" min="0" max="10">
+                    <button class="zahl-btn" onclick="aendereZahl('inp-putts', 1)">+</button>
+                </div>
+            </div>
+
+            <!-- Fairway (wird bei Par 3 ausgeblendet) -->
+            <div class="fg" id="fairway-gruppe">
+                <label>Fairway getroffen?</label>
+                <div class="toggle-gruppe">
+                    <button class="toggle-btn" id="fw-ja"   onclick="waehleFairway(true)">✓ Ja</button>
+                    <button class="toggle-btn" id="fw-nein" onclick="waehleFairway(false)">✗ Nein</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Vor/Zurück Buttons -->
+        <div class="zeile-flex">
+            <button class="btn btn-grau"    id="btn-zurueck" onclick="vorherigeLoch()" style="flex:1;">← Zurück</button>
+            <button class="btn btn-primaer" id="btn-weiter"  onclick="naechstesLoch()" style="flex:2;">Nächstes Loch →</button>
+        </div>
+    </div>
+
+    <!-- Schritt 3: Zusammenfassung vor dem Speichern -->
+    <div id="schritt-zusammenfassung" style="display:none;">
+        <div class="karte">
+            <div class="karte-titel">🏁 Runde abgeschlossen!</div>
+            <div id="zusammenfassung-inhalt"></div>
+        </div>
+        <button class="btn btn-gold abstand" onclick="speichereRunde()">💾 Runde speichern</button>
+        <button class="btn btn-grau"         onclick="zurueckZuLoch()">← Zurück zur Eingabe</button>
+    </div>
+</div>
+
+<!-- ===================== SEITE: STATISTIK ===================== -->
+<div id="seite-statistik" class="seite">
+    <h2 style="color:var(--gruen-dunkel); font-size:1.15rem; margin-bottom:16px;">Meine Statistiken</h2>
+    <div id="statistik-inhalt"></div>
+</div>
+
+<!-- ===================== MODAL: RUNDENDETAILS ===================== -->
+<div class="modal-overlay" id="modal-overlay" onclick="overlayKlick(event)">
+    <div class="modal" id="modal">
+        <div class="modal-kopf">
+            <h3 id="modal-titel">Rundendetails</h3>
+            <button class="modal-x" onclick="schliesseModal()">✕</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+    </div>
+</div>
+
+<script>
+// ================================================================
+//  DATENVERWALTUNG
+//  localStorage ist der Browser-Speicher – wie ein Mini-Tagebuch
+//  das auch nach dem Schließen der Seite erhalten bleibt.
+// ================================================================
+
+function ladeRunden() {
+    const data = localStorage.getItem('golfRunden');
+    // JSON.parse wandelt den gespeicherten Text zurück in ein JavaScript-Array
+    return data ? JSON.parse(data) : [];
+}
+
+function speichereRunden(runden) {
+    // JSON.stringify wandelt das Array in Text um, damit es gespeichert werden kann
+    localStorage.setItem('golfRunden', JSON.stringify(runden));
+}
+
+// ================================================================
+//  ZUSTANDSVARIABLEN
+//  Diese Variablen merken sich, was der Nutzer gerade eingibt.
+// ================================================================
+
+let loecherzahl      = 9;     // 9 oder 18 Löcher
+let aktuellesLoch    = 1;     // Welches Loch wird gerade eingegeben
+let aktuelleRunde    = [];    // Daten aller bereits eingegebenen Löcher
+let gewaehltPar      = null;  // Par des aktuellen Lochs (3, 4 oder 5)
+let gewaehltFairway  = null;  // Fairway getroffen? true / false / null
+
+// ================================================================
+//  NAVIGATION
+// ================================================================
+
+function zeigeSeite(id) {
+    // Alle Seiten und Tabs auf "inaktiv" setzen
+    document.querySelectorAll('.seite').forEach(s => s.classList.remove('aktiv'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('aktiv'));
+
+    // Gewünschte Seite einblenden
+    document.getElementById('seite-' + id).classList.add('aktiv');
+
+    // Richtigen Tab hervorheben (Reihenfolge entspricht den Tabs)
+    const reihenfolge = ['uebersicht', 'neue-runde', 'statistik'];
+    const idx = reihenfolge.indexOf(id);
+    if (idx >= 0) document.querySelectorAll('.nav-tab')[idx].classList.add('aktiv');
+
+    // Seiteninhalt bei Bedarf aktualisieren
+    if (id === 'uebersicht') zeigeUebersicht();
+    if (id === 'neue-runde') resetNeueRunde();
+    if (id === 'statistik')  zeigeStatistik();
+}
+
+// ================================================================
+//  NEUE RUNDE – Schritt 1: Grunddaten
+// ================================================================
+
+function resetNeueRunde() {
+    // Alle drei Schritte zurücksetzen
+    document.getElementById('schritt-info').style.display          = 'block';
+    document.getElementById('schritt-loecher').style.display       = 'none';
+    document.getElementById('schritt-zusammenfassung').style.display = 'none';
+
+    // Heutiges Datum automatisch eintragen
+    document.getElementById('inp-datum').value = new Date().toISOString().split('T')[0];
+
+    // Standardwerte zurücksetzen
+    loecherzahl   = 9;
+    aktuellesLoch = 1;
+    aktuelleRunde = [];
+
+    // 9-Löcher-Button als Standard hervorheben
+    document.getElementById('btn-9').className  = 'toggle-btn t-ja';
+    document.getElementById('btn-18').className = 'toggle-btn';
+}
+
+function waehleLoecherzahl(n) {
+    loecherzahl = n;
+    document.getElementById('btn-9').className  = n === 9  ? 'toggle-btn t-ja' : 'toggle-btn';
+    document.getElementById('btn-18').className = n === 18 ? 'toggle-btn t-ja' : 'toggle-btn';
+}
+
+function starteLocheingabe() {
+    const datum = document.getElementById('inp-datum').value;
+    const platz = document.getElementById('inp-platz').value.trim();
+
+    if (!datum) { alert('Bitte gib ein Datum ein.'); return; }
+    if (!platz)  { alert('Bitte gib den Namen des Golfplatzes ein.'); return; }
+
+    aktuelleRunde = [];
+    aktuellesLoch = 1;
+
+    document.getElementById('schritt-info').style.display    = 'none';
+    document.getElementById('schritt-loecher').style.display = 'block';
+
+    zeigeLoch(1);
+}
+
+// ================================================================
+//  NEUE RUNDE – Schritt 2: Loch-Eingabe
+// ================================================================
+
+function zeigeLoch(nr) {
+    aktuellesLoch   = nr;
+    gewaehltPar     = null;
+    gewaehltFairway = null;
+
+    // Kopfzeile aktualisieren
+    document.getElementById('loch-titel').textContent     = `Loch ${nr}`;
+    document.getElementById('loch-platz-name').textContent = document.getElementById('inp-platz').value;
+    document.getElementById('loch-fort').textContent       = `${nr} / ${loecherzahl}`;
+
+    // Wenn dieses Loch schon einmal eingegeben wurde (Zurück-Button), alte Werte laden
+    const gespeichert = aktuelleRunde[nr - 1];
+    if (gespeichert) {
+        document.getElementById('inp-schlaege').value = gespeichert.schlaege;
+        document.getElementById('inp-putts').value    = gespeichert.putts;
+        waehlePar(gespeichert.par);
+        if (gespeichert.par !== 3) waehleFairway(gespeichert.fairway);
+    } else {
+        // Standardwerte für ein neues Loch
+        document.getElementById('inp-schlaege').value = 4;
+        document.getElementById('inp-putts').value    = 2;
+        waehlePar(4);
+        // Fairway-Buttons zurücksetzen (keiner ausgewählt)
+        document.getElementById('fw-ja').className   = 'toggle-btn';
+        document.getElementById('fw-nein').className = 'toggle-btn';
+        gewaehltFairway = null;
+    }
+
+    // Letztes Loch: Button-Text anpassen
+    document.getElementById('btn-weiter').textContent =
+        nr === loecherzahl ? 'Runde abschließen ✓' : 'Nächstes Loch →';
+
+    // Zurück-Button beim ersten Loch deaktivieren
+    document.getElementById('btn-zurueck').disabled = (nr === 1);
+
+    aktualisiereFairwayAnzeige();
+    aktualisiereZwischenstand();
+}
+
+function waehlePar(par) {
+    gewaehltPar = par;
+    // Alle Par-Buttons durchgehen und den richtigen hervorheben
+    document.querySelectorAll('.par-btn').forEach((btn, i) => {
+        btn.classList.toggle('gewaehlt', [3, 4, 5][i] === par);
+    });
+    aktualisiereFairwayAnzeige();
+}
+
+function aktualisiereFairwayAnzeige() {
+    // Bei Par 3 gibt es kein Fairway – die Gruppe ausblenden
+    document.getElementById('fairway-gruppe').style.display =
+        gewaehltPar === 3 ? 'none' : 'block';
+}
+
+function waehleFairway(ja) {
+    gewaehltFairway = ja;
+    document.getElementById('fw-ja').className   = ja === true  ? 'toggle-btn t-ja'   : 'toggle-btn';
+    document.getElementById('fw-nein').className = ja === false ? 'toggle-btn t-nein' : 'toggle-btn';
+}
+
+// Erhöht oder verringert den Wert in einem Nummernfeld
+function aendereZahl(feldId, delta) {
+    const inp  = document.getElementById(feldId);
+    const min  = parseInt(inp.min) || 0;
+    const neu  = Math.max(min, (parseInt(inp.value) || 0) + delta);
+    inp.value  = neu;
+}
+
+function aktualisiereZwischenstand() {
+    if (aktuelleRunde.length === 0) {
+        document.getElementById('zwischenstand').style.display = 'none';
+        return;
+    }
+    let schlaege = 0, par = 0;
+    aktuelleRunde.forEach(l => { schlaege += l.schlaege; par += l.par; });
+    const diff = schlaege - par;
+    document.getElementById('zwischenstand-text').textContent =
+        `${schlaege} Schläge (${diff > 0 ? '+' : ''}${diff} zum Par nach ${aktuelleRunde.length} Löchern)`;
+    document.getElementById('zwischenstand').style.display = 'block';
+}
+
+function naechstesLoch() {
+    // Eingaben prüfen
+    if (gewaehltPar === null) { alert('Bitte wähle das Par für dieses Loch.'); return; }
+
+    const schlaege = parseInt(document.getElementById('inp-schlaege').value);
+    const putts    = parseInt(document.getElementById('inp-putts').value);
+
+    if (!schlaege || schlaege < 1) { alert('Bitte gib eine gültige Schlagzahl ein.'); return; }
+    if (putts > schlaege)          { alert(`Putts (${putts}) können nicht mehr als Schläge (${schlaege}) sein.`); return; }
+    if (gewaehltPar !== 3 && gewaehltFairway === null) {
+        alert('Bitte wähle ob du das Fairway getroffen hast.');
+        return;
+    }
+
+    // Loch-Daten im Array speichern (Index = Lochnummer - 1)
+    aktuelleRunde[aktuellesLoch - 1] = {
+        par:     gewaehltPar,
+        schlaege,
+        putts,
+        // null bedeutet "nicht zutreffend" (Par 3)
+        fairway: gewaehltPar === 3 ? null : gewaehltFairway
+    };
+
+    if (aktuellesLoch === loecherzahl) {
+        zeigZusammenfassung();
+    } else {
+        zeigeLoch(aktuellesLoch + 1);
+    }
+}
+
+function vorherigeLoch() {
+    if (aktuellesLoch > 1) zeigeLoch(aktuellesLoch - 1);
+}
+
+// ================================================================
+//  NEUE RUNDE – Schritt 3: Zusammenfassung & Speichern
+// ================================================================
+
+function zeigZusammenfassung() {
+    document.getElementById('schritt-loecher').style.display        = 'none';
+    document.getElementById('schritt-zusammenfassung').style.display = 'block';
+
+    const s = rundenStats({ lochDaten: aktuelleRunde });
+    const diffText = s.diff > 0 ? `+${s.diff}` : s.diff === 0 ? 'Par' : `${s.diff}`;
+
+    document.getElementById('zusammenfassung-inhalt').innerHTML = `
+        <div class="stat-grid">
+            <div class="stat-box">
+                <span class="stat-wert">${s.schlaege}</span>
+                <span class="stat-bez">Gesamtschläge</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-wert" style="color:${s.diff <= 0 ? 'var(--gruen-dunkel)' : 'var(--rot)'}">
+                    ${diffText}
+                </span>
+                <span class="stat-bez">zum Par (${s.par})</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-wert">${s.putts}</span>
+                <span class="stat-bez">Putts gesamt</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-wert">${s.fwProzent}%</span>
+                <span class="stat-bez">Fairways getroffen</span>
+            </div>
+        </div>
+        <p style="text-align:center; color:var(--text-hell); font-size:.85rem;">
+            ${sicherHTML(document.getElementById('inp-platz').value)} &middot;
+            ${datumFormatieren(document.getElementById('inp-datum').value)}
+        </p>`;
+}
+
+function zurueckZuLoch() {
+    document.getElementById('schritt-loecher').style.display        = 'block';
+    document.getElementById('schritt-zusammenfassung').style.display = 'none';
+    zeigeLoch(aktuellesLoch);
+}
+
+function speichereRunde() {
+    const runden = ladeRunden();
+    runden.push({
+        id:       Date.now(), // eindeutige ID basierend auf der aktuellen Zeit
+        datum:    document.getElementById('inp-datum').value,
+        platz:    document.getElementById('inp-platz').value.trim(),
+        loecher:  loecherzahl,
+        lochDaten: aktuelleRunde
+    });
+    speichereRunden(runden);
+    alert('✅ Runde wurde gespeichert!');
+    zeigeSeite('uebersicht');
+}
+
+// ================================================================
+//  RUNDENÜBERSICHT
+// ================================================================
+
+function zeigeUebersicht() {
+    const runden    = ladeRunden();
+    const container = document.getElementById('runden-liste');
+
+    document.getElementById('runden-anzahl').textContent =
+        runden.length ? `${runden.length} Runde${runden.length !== 1 ? 'n' : ''}` : '';
+
+    if (!runden.length) {
+        container.innerHTML = `
+            <div class="leer">
+                <span class="emoji">⛳</span>
+                <p>Noch keine Runden gespeichert.</p>
+                <p>Starte jetzt deine erste Runde!</p>
+                <button class="btn btn-primaer btn-klein" onclick="zeigeSeite('neue-runde')">
+                    Neue Runde erfassen
+                </button>
+            </div>`;
+        return;
+    }
+
+    // Neueste Runde zuerst anzeigen
+    const sortiert = [...runden].sort((a, b) => new Date(b.datum) - new Date(a.datum));
+
+    container.innerHTML = sortiert.map(r => {
+        const s = rundenStats(r);
+        const diffText = s.diff > 0 ? `+${s.diff}` : s.diff === 0 ? 'Par' : `${s.diff}`;
+        const badgeKl  = s.diff < 0 ? 'b-unter' : s.diff === 0 ? 'b-par' : 'b-ueber';
+        return `
+            <div class="runde-karte" onclick="zeigeRundendetail(${r.id})">
+                <div class="runde-kopf">
+                    <div>
+                        <div class="runde-platz">${sicherHTML(r.platz)}</div>
+                        <div class="runde-datum">${datumFormatieren(r.datum)} · ${r.loecher} Löcher</div>
+                    </div>
+                    <span class="badge ${badgeKl}">${diffText}</span>
+                </div>
+                <div class="runde-zeile">
+                    <span class="runde-total">${s.schlaege}</span>
+                    <span class="runde-meta">Schläge · ${s.putts} Putts · ${s.fwProzent}% Fairway</span>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+// ================================================================
+//  RUNDENDETAIL-MODAL
+// ================================================================
+
+function zeigeRundendetail(id) {
+    const runde = ladeRunden().find(r => r.id === id);
+    if (!runde) return;
+
+    const s        = rundenStats(runde);
+    const diffText = s.diff > 0 ? `+${s.diff}` : s.diff === 0 ? 'Par' : `${s.diff}`;
+
+    document.getElementById('modal-titel').textContent =
+        `${runde.platz} · ${datumFormatieren(runde.datum)}`;
+
+    // Zeilen der Scorekarte aufbauen
+    const zeilen = runde.lochDaten.map((l, i) => {
+        const diff = l.schlaege - l.par;
+        let cl = 'gerade';
+        if (diff <= -2) cl = 'eagle';
+        else if (diff === -1) cl = 'birdie';
+        else if (diff === 1)  cl = 'bogey';
+        else if (diff >= 2)   cl = 'doppel';
+
+        const fw = l.fairway === null ? '—' : l.fairway ? '✓' : '✗';
+        const fwFarbe = l.fairway === true ? 'color:var(--gruen-mittel)'
+                      : l.fairway === false ? 'color:var(--rot)'
+                      : 'color:var(--text-hell)';
+        return `<tr>
+            <td><strong>${i + 1}</strong></td>
+            <td>${l.par}</td>
+            <td class="${cl}">${l.schlaege}</td>
+            <td>${l.putts}</td>
+            <td style="${fwFarbe}">${fw}</td>
+        </tr>`;
+    }).join('');
+
+    document.getElementById('modal-body').innerHTML = `
+        <div class="stat-grid" style="margin-bottom:16px;">
+            <div class="stat-box">
+                <span class="stat-wert">${s.schlaege}</span>
+                <span class="stat-bez">Schläge</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-wert">${diffText}</span>
+                <span class="stat-bez">zum Par (${s.par})</span>
+            </div>
+        </div>
+        <table class="scorekarte">
+            <thead>
+                <tr><th>Loch</th><th>Par</th><th>Schläge</th><th>Putts</th><th>FW</th></tr>
+            </thead>
+            <tbody>${zeilen}</tbody>
+            <tfoot>
+                <tr>
+                    <td>Total</td>
+                    <td>${s.par}</td>
+                    <td>${s.schlaege}</td>
+                    <td>${s.putts}</td>
+                    <td>${s.fwProzent}%</td>
+                </tr>
+            </tfoot>
+        </table>
+        <div style="margin-top:16px;">
+            <button class="btn btn-gefahr" onclick="loescheRunde(${id})">🗑️ Runde löschen</button>
+        </div>`;
+
+    document.getElementById('modal-overlay').classList.add('aktiv');
+}
+
+function overlayKlick(e) {
+    // Modal nur schließen, wenn der Hintergrund (nicht der Inhalt) angeklickt wird
+    if (e.target === document.getElementById('modal-overlay')) schliesseModal();
+}
+
+function schliesseModal() {
+    document.getElementById('modal-overlay').classList.remove('aktiv');
+}
+
+function loescheRunde(id) {
+    if (!confirm('Möchtest du diese Runde wirklich löschen?')) return;
+    speichereRunden(ladeRunden().filter(r => r.id !== id));
+    schliesseModal();
+    zeigeUebersicht();
+}
+
+// ================================================================
+//  STATISTIK-SEITE
+// ================================================================
+
+function zeigeStatistik() {
+    const runden    = ladeRunden();
+    const container = document.getElementById('statistik-inhalt');
+
+    if (!runden.length) {
+        container.innerHTML = `
+            <div class="leer">
+                <span class="emoji">📊</span>
+                <p>Noch keine Daten vorhanden.</p>
+                <p>Spiele deine erste Runde, um Statistiken zu sehen!</p>
+            </div>`;
+        return;
+    }
+
+    // Alle Runden-Statistiken sammeln
+    let sumSchlaege = 0, sumPutts = 0, sumDiff = 0;
+    let fwGetroffen = 0, fwGesamt = 0;
+    const alleSchlaege = [];
+
+    runden.forEach(r => {
+        const s = rundenStats(r);
+        sumSchlaege += s.schlaege;
+        sumPutts    += s.putts;
+        sumDiff     += s.diff;
+        fwGetroffen += s.fwGetroffen;
+        fwGesamt    += s.fwGesamt;
+        alleSchlaege.push(s.schlaege);
+    });
+
+    const n          = runden.length;
+    const avgSchlaege = Math.round(sumSchlaege / n);
+    const avgPutts    = (sumPutts / n).toFixed(1);
+    const avgDiff     = (sumDiff / n).toFixed(1);
+    const avgDiffText = avgDiff > 0 ? `+${avgDiff}` : avgDiff;
+    const fwQuote     = fwGesamt > 0 ? Math.round((fwGetroffen / fwGesamt) * 100) : 0;
+    const bester      = Math.min(...alleSchlaege);
+
+    container.innerHTML = `
+        <div class="stat-grid">
+            <div class="stat-box">
+                <span class="stat-wert">${avgSchlaege}</span>
+                <span class="stat-bez">⌀ Score</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-wert">${avgDiffText}</span>
+                <span class="stat-bez">⌀ zum Par</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-wert">${avgPutts}</span>
+                <span class="stat-bez">⌀ Putts / Runde</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-wert">${fwQuote}%</span>
+                <span class="stat-bez">Fairway-Quote</span>
+            </div>
+        </div>
+
+        <div class="karte">
+            <div class="karte-titel">🎯 Fairway-Trefferquote</div>
+            <div style="font-size:.85rem; color:var(--text-hell); margin-bottom:6px;">
+                ${fwGetroffen} von ${fwGesamt} möglichen Fairways getroffen
+            </div>
+            <div class="balken-bg">
+                <div class="balken-fill" style="width:${fwQuote}%">
+                    ${fwQuote > 12 ? fwQuote + '%' : ''}
+                </div>
+            </div>
+        </div>
+
+        <div class="karte" style="padding:16px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                <span style="color:var(--text-hell);">Bester Score:</span>
+                <strong>${bester} Schläge</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+                <span style="color:var(--text-hell);">Anzahl Runden:</span>
+                <strong>${n}</strong>
+            </div>
+        </div>
+
+        <div class="diagramm-box">
+            <div class="karte-titel" style="margin-bottom:10px;">📈 Score-Entwicklung</div>
+            <canvas id="chart" height="200"></canvas>
+        </div>`;
+
+    // Kurze Wartezeit, damit der Browser das Canvas erst rendern kann
+    setTimeout(() => zeichneChart(runden), 60);
+}
+
+// ================================================================
+//  LINIENDIAGRAMM (ohne externe Bibliothek, nur Canvas-API)
+// ================================================================
+
+function zeichneChart(runden) {
+    const canvas = document.getElementById('chart');
+    if (!canvas) return;
+
+    // Canvas-Auflösung an die tatsächliche Pixeldichte anpassen
+    const dpr = window.devicePixelRatio || 1;
+    const cssBreite = canvas.offsetWidth;
+    const cssHoehe  = 200;
+    canvas.width    = cssBreite * dpr;
+    canvas.height   = cssHoehe  * dpr;
+
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr); // Koordinatensystem an dpr anpassen
+
+    const W = cssBreite;
+    const H = cssHoehe;
+
+    // Runden chronologisch sortieren
+    const sortiert = [...runden].sort((a, b) => new Date(a.datum) - new Date(b.datum));
+    const scores   = sortiert.map(r => rundenStats(r).schlaege);
+
+    if (scores.length < 2) {
+        ctx.fillStyle = '#999';
+        ctx.font      = '13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Mind. 2 Runden für das Diagramm nötig.', W / 2, H / 2);
+        return;
+    }
+
+    // Abstand vom Rand für Achsenbeschriftungen
+    const ab = { o: 22, r: 16, u: 36, l: 46 };
+    const breite = W - ab.l - ab.r;
+    const hoehe  = H - ab.o - ab.u;
+
+    const minS   = Math.min(...scores) - 5;
+    const maxS   = Math.max(...scores) + 5;
+    const spanne = maxS - minS;
+
+    // Hilfsfunktionen: Score/Index → Pixel-Koordinate
+    const xP = i => ab.l + (i / (scores.length - 1)) * breite;
+    const yP = s => ab.o + hoehe - ((s - minS) / spanne) * hoehe;
+
+    // Weißer Hintergrund
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Horizontale Gitternetzlinien und Y-Achse beschriften
+    ctx.strokeStyle = '#e8e8e8';
+    ctx.lineWidth   = 1;
+    for (let i = 0; i <= 4; i++) {
+        const y   = ab.o + (i / 4) * hoehe;
+        const val = Math.round(maxS - (i / 4) * spanne);
+        ctx.beginPath();
+        ctx.moveTo(ab.l, y);
+        ctx.lineTo(W - ab.r, y);
+        ctx.stroke();
+        ctx.fillStyle  = '#aaa';
+        ctx.font       = '11px sans-serif';
+        ctx.textAlign  = 'right';
+        ctx.fillText(val, ab.l - 6, y + 4);
+    }
+
+    // Farbfüllung unter der Linie (Gradient)
+    const grad = ctx.createLinearGradient(0, ab.o, 0, ab.o + hoehe);
+    grad.addColorStop(0, 'rgba(26,92,46,0.25)');
+    grad.addColorStop(1, 'rgba(26,92,46,0.02)');
+
+    ctx.beginPath();
+    ctx.moveTo(xP(0), yP(scores[0]));
+    scores.forEach((s, i) => { if (i > 0) ctx.lineTo(xP(i), yP(s)); });
+    ctx.lineTo(xP(scores.length - 1), ab.o + hoehe);
+    ctx.lineTo(xP(0), ab.o + hoehe);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Hauptlinie
+    ctx.beginPath();
+    ctx.moveTo(xP(0), yP(scores[0]));
+    scores.forEach((s, i) => { if (i > 0) ctx.lineTo(xP(i), yP(s)); });
+    ctx.strokeStyle = '#1a5c2e';
+    ctx.lineWidth   = 2.5;
+    ctx.lineJoin    = 'round';
+    ctx.stroke();
+
+    // Datenpunkte, Score-Wert und Datum
+    scores.forEach((s, i) => {
+        // Weißer Außenkreis + grüner Innenkreis
+        ctx.beginPath();
+        ctx.arc(xP(i), yP(s), 6, 0, Math.PI * 2);
+        ctx.fillStyle   = '#fff';
+        ctx.fill();
+        ctx.strokeStyle = '#1a5c2e';
+        ctx.lineWidth   = 2.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(xP(i), yP(s), 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#1a5c2e';
+        ctx.fill();
+
+        // Score-Wert über dem Punkt
+        ctx.fillStyle  = '#1a5c2e';
+        ctx.font       = 'bold 11px sans-serif';
+        ctx.textAlign  = 'center';
+        ctx.fillText(s, xP(i), yP(s) - 11);
+
+        // Datum darunter (Tag.Monat)
+        const d = new Date(sortiert[i].datum + 'T00:00:00');
+        ctx.fillStyle = '#aaa';
+        ctx.font      = '10px sans-serif';
+        ctx.fillText(`${d.getDate()}.${d.getMonth() + 1}.`, xP(i), H - 8);
+    });
+}
+
+// ================================================================
+//  HILFSFUNKTIONEN
+// ================================================================
+
+// Berechnet die wichtigsten Kennzahlen einer Runde
+function rundenStats(runde) {
+    let schlaege = 0, par = 0, putts = 0, fwGetroffen = 0, fwGesamt = 0;
+    runde.lochDaten.forEach(l => {
+        schlaege += l.schlaege;
+        par      += l.par;
+        putts    += l.putts;
+        if (l.fairway !== null) {
+            fwGesamt++;
+            if (l.fairway) fwGetroffen++;
+        }
+    });
+    return {
+        schlaege, par, putts, fwGetroffen, fwGesamt,
+        diff:      schlaege - par,
+        fwProzent: fwGesamt > 0 ? Math.round((fwGetroffen / fwGesamt) * 100) : 0
+    };
+}
+
+// "2024-06-11" → "11.06.2024"
+function datumFormatieren(str) {
+    if (!str) return '';
+    const [j, m, t] = str.split('-');
+    return `${t}.${m}.${j}`;
+}
+
+// Verhindert, dass Nutzereingaben als HTML interpretiert werden (Sicherheit)
+function sicherHTML(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// ================================================================
+//  APP STARTEN
+// ================================================================
+zeigeUebersicht();
+</script>
+</body>
+</html>
